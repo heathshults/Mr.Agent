@@ -29,3 +29,4 @@ class ProjectState(TypedDict, total=False):
     build_output: str
     fix_attempts: int
     coder_failed: bool
+    verify: bool

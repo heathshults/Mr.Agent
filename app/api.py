@@ -30,6 +30,7 @@ class ChatRequest(BaseModel):
     thread_id: str | None = Field(default=None, pattern=ID_PATTERN)
     user_id: str = Field(default="anonymous", pattern=ID_PATTERN)
     project_id: str = Field(default="default", pattern=ID_PATTERN)
+    verify: bool = False
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:
@@ -60,6 +61,7 @@ def snapshot(graph: Any, config: dict[str, Any]) -> dict[str, Any]:
     messages = values.get("messages", [])
     reply = next((m.content for m in reversed(messages) if m.type == "ai"), "")
     route = values.get("route", "")
+    verified = route == "code" and bool(values.get("verify"))
     return {
         "thread_id": config["configurable"]["thread_id"],
         "reply": reply,
@@ -67,7 +69,7 @@ def snapshot(graph: Any, config: dict[str, Any]) -> dict[str, Any]:
         "route_reason": values.get("route_reason", ""),
         "insights": values.get("extracted_insights", []),
         "wireframe": values.get("wireframe_spec"),
-        "files": values.get("files", {}) if route == "code" else {},
+        "files": values.get("files", {}) if verified else {},
         "build": (
             {
                 "passed": bool(values.get("build_passed")),
@@ -75,7 +77,7 @@ def snapshot(graph: Any, config: dict[str, Any]) -> dict[str, Any]:
                 "attempts": values.get("fix_attempts", 0),
                 "command": values.get("run_command", ""),
             }
-            if route == "code"
+            if verified
             else None
         ),
     }
@@ -86,6 +88,7 @@ def _graph_input(request: ChatRequest) -> dict[str, Any]:
         "messages": [HumanMessage(content=request.message)],
         "user_id": request.user_id,
         "project_id": request.project_id,
+        "verify": request.verify,
     }
 
 

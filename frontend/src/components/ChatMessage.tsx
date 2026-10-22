@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography'
 import Markdown from 'react-markdown'
 import type { ChatResult, Step } from '../types'
 import CodePanel from './CodePanel'
+import CopyableCode from './CopyableCode'
 import WireframePreview from './WireframePreview'
 
 export interface ChatMessage {
@@ -27,6 +28,7 @@ const STEP_LABELS: Record<string, string> = {
   advisor_expert: 'Advisor',
   wireframe_designer: 'Designer',
   full_stack_coder: 'Coder',
+  code_writer: 'Coder',
   code_runner: 'Sandbox',
   finalize: 'Finalize',
 }
@@ -76,8 +78,8 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
               )}
               {message.pending && !message.steps?.length && <CircularProgress size={18} aria-label="Working" />}
               {message.content && (
-                <Box sx={{ '& p': { m: 0 }, '& pre': { overflow: 'auto' } }}>
-                  <Markdown>{message.content}</Markdown>
+                <Box sx={{ '& p': { m: 0 }, '& p + p': { mt: 1 }, '& pre': { my: 1 } }}>
+                  <Markdown components={{ pre: CopyableCode }}>{message.content}</Markdown>
                 </Box>
               )}
               {result && result.insights.length > 0 && (
@@ -96,7 +98,7 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
                   <WireframePreview root={result.wireframe.root} />
                 </Stack>
               )}
-              {result && result.route === 'code' && (
+              {result && result.route === 'code' && result.build && (
                 <CodePanel files={result.files} build={result.build} />
               )}
               {message.error && <Alert severity="error">{message.error}</Alert>}

@@ -10,9 +10,10 @@ from app.schemas import CodeBundle, RouteDecision, UINode, WireframeSpec
 from tests.conftest import FakeSandbox, ScriptedLLM, bundle, route, wireframe
 
 
-def run(graph, text):
+def run(graph, text, verify=True):
     return graph.invoke(
-        {"messages": [HumanMessage(content=text)]}, {"configurable": {"thread_id": "t"}}
+        {"messages": [HumanMessage(content=text)], "verify": verify},
+        {"configurable": {"thread_id": "t"}},
     )
 
 
@@ -65,6 +66,53 @@ def test_coder_with_invalid_output_skips_the_sandbox_and_reports(make_graph):
     assert sandbox.calls == []
     assert result["coder_failed"] is True
     assert result["messages"][-1].content == CODE_FAILURE_MESSAGE
+
+
+def test_coder_drops_garbage_file_paths_so_they_cannot_poison_retries(make_graph):
+    from app.schemas import CodeFile
+
+    garbled = CodeBundle(
+        summary="x",
+        files=[
+            CodeFile(path="ok.py", content="1"),
+            CodeFile(path='}"\\n2,"Another \\', content="junk"),
+        ],
+        command="true",
+    )
+    llm = ScriptedLLM(structured={RouteDecision: [route("code")], CodeBundle: [garbled]})
+    sandbox = FakeSandbox([SandboxResult(True, "OK", 0)])
+    result = run(make_graph(llm, sandbox), "Build it")
+
+    assert list(result["files"]) == ["ok.py"]
+    assert result["build_passed"] is True
+
+
+def test_server_side_tool_call_parse_failure_is_retried(make_graph):
+    import httpx
+    import openai
+
+    response = httpx.Response(500, request=httpx.Request("POST", "http://x"))
+    server_error = openai.InternalServerError(
+        "Failed to parse input at pos 6631", response=response, body=None
+    )
+    llm = ScriptedLLM(
+        structured={RouteDecision: [route("code")], CodeBundle: [server_error, bundle("ok")]}
+    )
+    result = run(make_graph(llm, FakeSandbox([SandboxResult(True, "OK", 0)])), "Build it")
+
+    assert result["build_passed"] is True
+
+
+def test_unrelated_server_errors_still_propagate(make_graph):
+    import httpx
+    import openai
+    import pytest
+
+    response = httpx.Response(500, request=httpx.Request("POST", "http://x"))
+    boom = openai.InternalServerError("database exploded", response=response, body=None)
+    llm = ScriptedLLM(structured={RouteDecision: [boom]})
+    with pytest.raises(openai.InternalServerError):
+        run(make_graph(llm), "hi")
 
 
 def test_coder_recovers_when_the_retry_is_valid(make_graph):

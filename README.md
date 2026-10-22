@@ -7,7 +7,7 @@ supervisor routes it to a specialist:
 | --- | --- | --- |
 | `advisor` | Analytics → Advisor | Advice, with insights extracted from pasted logs/data |
 | `design` | Designer | A MUI component-tree wireframe, rendered live in the UI |
-| `code` | Coder ⇄ Sandbox | Files written by the coder, tested in a locked-down Docker container; failures loop back to the coder (max `MAX_FIX_ATTEMPTS`) |
+| `code` | Coder | Code in any language as copyable markdown blocks. With the UI's "Run in sandbox" switch on (Python only), the code is tested in a locked-down Docker container and failures loop back to the coder (max `MAX_FIX_ATTEMPTS`) |
 
 Every run reads long-term memory first (per user + project) and writes a summary back
 when it finishes. Conversation state is checkpointed per thread.

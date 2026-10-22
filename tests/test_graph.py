@@ -7,9 +7,14 @@ from app.schemas import CodeBundle, Insights, RouteDecision, WireframeSpec
 from tests.conftest import FakeSandbox, ScriptedLLM, bundle, route, wireframe
 
 
-def run(graph, text, thread="t1", user="u1", project="p1"):
+def run(graph, text, thread="t1", user="u1", project="p1", verify=True):
     return graph.invoke(
-        {"messages": [HumanMessage(content=text)], "user_id": user, "project_id": project},
+        {
+            "messages": [HumanMessage(content=text)],
+            "user_id": user,
+            "project_id": project,
+            "verify": verify,
+        },
         {"configurable": {"thread_id": thread}},
     )
 
@@ -145,3 +150,15 @@ def test_memory_failures_do_not_break_the_run(make_graph, memory):
         checkpointer=MemorySaver(),
     )
     assert run(graph, "hi")["messages"][-1].content == "Local test advice."
+
+
+def test_code_without_verify_returns_plain_text_and_never_touches_the_sandbox(make_graph):
+    llm = ScriptedLLM(
+        structured={RouteDecision: [route("code")]}, text="```js\nconsole.log(1)\n```"
+    )
+    sandbox = FakeSandbox([SandboxResult(True, "ok", 0)])
+    result = run(make_graph(llm, sandbox), "Write a fetch interceptor in JavaScript", verify=False)
+
+    assert result["messages"][-1].content == "```js\nconsole.log(1)\n```"
+    assert sandbox.calls == []
+    assert CodeBundle.__name__ not in llm.prompts

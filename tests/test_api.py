@@ -68,7 +68,7 @@ def test_chat_code_route_includes_files_and_build(make_graph, settings):
     llm = ScriptedLLM(structured={RouteDecision: [route("code")], CodeBundle: [bundle()]})
     graph = make_graph(llm, FakeSandbox([SandboxResult(True, "OK", 0)]))
     with client_for(graph, settings) as client:
-        body = client.post("/api/chat", json={"message": "build it"}).json()
+        body = client.post("/api/chat", json={"message": "build it", "verify": True}).json()
     assert body["files"] == {"main.py": "print(1)"}
     assert body["build"]["passed"] is True
     assert body["build"]["attempts"] == 1
@@ -78,7 +78,7 @@ def test_stream_emits_steps_then_final(make_graph, settings):
     llm = ScriptedLLM(structured={RouteDecision: [route("code")], CodeBundle: [bundle()]})
     sandbox = FakeSandbox([SandboxResult(False, "x", 1), SandboxResult(True, "", 0)])
     with client_for(make_graph(llm, sandbox), settings) as client:
-        response = client.post("/api/chat/stream", json={"message": "build it"})
+        response = client.post("/api/chat/stream", json={"message": "build it", "verify": True})
     events = parse_sse(response.text)
     kinds = [kind for kind, _ in events]
     nodes = [data["node"] for kind, data in events if kind == "step"]

@@ -5,13 +5,14 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+import openai
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from pydantic import ValidationError
 
 from app.llm import CODER_ROLE, ROUTER_ROLE, LLMFactory, structured
 from app.memory import MemoryStore
-from app.sandbox import Sandbox
+from app.sandbox import Sandbox, is_safe_path
 from app.schemas import CodeBundle, Insights, RouteDecision, WireframeSpec
 from app.state import ProjectState
 
@@ -30,6 +31,13 @@ CODE_FAILURE_MESSAGE = (
     "❌ The model did not return valid code. Please try again or rephrase the request."
 )
 _PARSE_ERRORS = (OutputParserException, ValidationError)
+_PARSE_FAILURE_MARKER = "Failed to parse"
+
+
+def _is_server_parse_failure(exc: Exception) -> bool:
+    """The local inference server could not parse the model's tool call (HTTP 500)."""
+    return isinstance(exc, openai.APIStatusError) and _PARSE_FAILURE_MARKER in str(exc)
+
 
 ROUTER_PROMPT = (
     "You are the supervisor of an engineering assistant. Choose exactly one specialist for the "
@@ -53,10 +61,18 @@ DESIGN_PROMPT = (
     "tree focused on the requested screen."
 )
 BUILD_FAILURE_MARKER = "PREVIOUS BUILD FAILURE:"
+CODE_WRITER_PROMPT = (
+    "You are a senior software engineer. Write the requested code in whatever language or "
+    "framework fits the request. For each file, write its path as a short heading, then the "
+    "complete code in a fenced block tagged with the language. Follow with a brief note on "
+    "how to use it. The user will copy the code into their own project, so do not add test "
+    "harnesses unless they ask for them."
+)
 CODER_PROMPT = (
     "You are a senior software engineer. Write complete, working code with no placeholders. "
     "Constraints: the code runs in an offline Docker container with Python 3.13 and ONLY the "
-    "standard library (no pip installs). Include tests using unittest. Return every file that "
+    "standard library (no pip installs). ALWAYS include a separate test file named test_*.py "
+    "using unittest with at least three test cases; a run that executes zero tests fails. Return every file that "
     "must exist (full contents, relative paths) and a shell `command` that runs the tests, "
     "normally `python -m unittest discover -v`. If a failed-build log is appended below, fix "
     "the root cause rather than weakening the tests."
@@ -69,6 +85,7 @@ class Agents:
     memory: MemoryStore
     sandbox: Sandbox
     max_fix_attempts: int = 3
+    last_parse_error: str = ""
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
@@ -131,10 +148,17 @@ class Agents:
         for attempt in range(1 + STRUCTURED_RETRIES):
             try:
                 return runnable.invoke(messages)
-            except _PARSE_ERRORS as exc:
+            except (*_PARSE_ERRORS, openai.APIStatusError) as exc:
+                if isinstance(exc, openai.APIStatusError) and not _is_server_parse_failure(exc):
+                    raise
                 logger.warning(
-                    "%s output unparseable (attempt %d): %s", schema.__name__, attempt + 1, exc
+                    "%s output unparseable (attempt %d): %s",
+                    schema.__name__,
+                    attempt + 1,
+                    exc,
+                    exc_info=True,
                 )
+                self.last_parse_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         return None
 
     def supervisor(self, state: ProjectState) -> dict[str, Any]:
@@ -181,6 +205,11 @@ class Agents:
             "messages": [AIMessage(content=reply)],
         }
 
+    def code_writer(self, state: ProjectState) -> dict[str, Any]:
+        """Plain-text code generation: no sandbox, any language, nothing to parse."""
+        response = self.llm_factory(CODER_ROLE).invoke(self._prompt(CODE_WRITER_PROMPT, state))
+        return {"messages": [AIMessage(content=self._text(response))]}
+
     def coder(self, state: ProjectState) -> dict[str, Any]:
         extra_parts = []
         existing = state.get("files") or {}
@@ -192,8 +221,16 @@ class Agents:
             CODER_ROLE, CodeBundle, self._prompt(CODER_PROMPT, state, "\n\n".join(extra_parts))
         )
         if bundle is None:
-            return {"coder_failed": True}
-        merged = {**existing, **{f.path: f.content for f in bundle.files}}
+            return {
+                "coder_failed": True,
+                "fix_attempts": state.get("fix_attempts", 0) + 1,
+                "build_output": f"Model output was not valid: {self.last_parse_error}",
+                "build_passed": False,
+            }
+        good = [f for f in bundle.files if is_safe_path(f.path)]
+        if len(good) < len(bundle.files):
+            logger.warning("Dropped %d file(s) with invalid paths", len(bundle.files) - len(good))
+        merged = {**existing, **{f.path: f.content for f in good}}
         return {
             "files": merged,
             "run_command": bundle.command,
@@ -202,7 +239,12 @@ class Agents:
         }
 
     def after_coder(self, state: ProjectState) -> str:
-        return "finalize" if state.get("coder_failed") else "code_runner"
+        if not state.get("coder_failed"):
+            return "code_runner"
+        # Unparseable model output counts as an attempt; retry until the budget is spent.
+        if state.get("fix_attempts", 0) >= self.max_fix_attempts:
+            return "finalize"
+        return "full_stack_coder"
 
     def runner(self, state: ProjectState) -> dict[str, Any]:
         attempts = state.get("fix_attempts", 0) + 1
@@ -222,7 +264,7 @@ class Agents:
     def finalize(self, state: ProjectState) -> dict[str, Any]:
         route = state.get("route", "")
         update: dict[str, Any] = {}
-        if route == "code":
+        if route == "code" and state.get("verify"):
             attempts = state.get("fix_attempts", 0)
             if state.get("coder_failed"):
                 outcome = CODE_FAILURE_MESSAGE

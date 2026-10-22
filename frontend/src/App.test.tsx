@@ -53,6 +53,21 @@ describe('App', () => {
     )
   })
 
+  it('sends verify=false by default and verify=true when the sandbox switch is on', async () => {
+    vi.mocked(api.streamChat).mockImplementation(async (_request, handlers) => {
+      handlers.onFinal?.({ ...result, route: 'advisor', build: null, files: {} })
+    })
+    render(<App />)
+    await userEvent.type(screen.getByLabelText('Message'), 'one{Enter}')
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.streamChat).mock.calls[0][0]).toMatchObject({ verify: false })
+
+    await userEvent.click(screen.getByRole('switch'))
+    await userEvent.type(screen.getByLabelText('Message'), 'two{Enter}')
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.streamChat).mock.calls[1][0]).toMatchObject({ verify: true })
+  })
+
   it('reuses the thread id on the next message', async () => {
     vi.mocked(api.streamChat).mockImplementation(async (_request, handlers) => {
       handlers.onStart?.('t1')

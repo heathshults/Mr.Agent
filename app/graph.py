@@ -9,7 +9,17 @@ from app.nodes import Agents
 from app.sandbox import Sandbox
 from app.state import ProjectState
 
-ROUTES = {"advisor": "analytics_engine", "design": "wireframe_designer", "code": "full_stack_coder"}
+ROUTES = {
+    "advisor": "analytics_engine",
+    "design": "wireframe_designer",
+    "code": "code_writer",
+    "code_verified": "full_stack_coder",
+}
+
+
+def pick_route(state) -> str:
+    route = state.get("route") or "advisor"
+    return "code_verified" if route == "code" and state.get("verify") else route
 
 
 def build_graph(
@@ -33,6 +43,7 @@ def build_graph(
     builder.add_node("advisor_expert", agents.advisor)
     builder.add_node("wireframe_designer", agents.designer)
     builder.add_node("full_stack_coder", agents.coder)
+    builder.add_node("code_writer", agents.code_writer)
     builder.add_node("code_runner", agents.runner)
     builder.add_node("finalize", agents.finalize)
 
@@ -40,16 +51,21 @@ def build_graph(
     builder.add_edge("intake", "supervisor")
     builder.add_conditional_edges(
         "supervisor",
-        lambda state: state.get("route") or "advisor",
+        pick_route,
         ROUTES,
     )
+    builder.add_edge("code_writer", "finalize")
     builder.add_edge("analytics_engine", "advisor_expert")
     builder.add_edge("advisor_expert", "finalize")
     builder.add_edge("wireframe_designer", "finalize")
     builder.add_conditional_edges(
         "full_stack_coder",
         agents.after_coder,
-        {"code_runner": "code_runner", "finalize": "finalize"},
+        {
+            "code_runner": "code_runner",
+            "full_stack_coder": "full_stack_coder",
+            "finalize": "finalize",
+        },
     )
     builder.add_conditional_edges(
         "code_runner",

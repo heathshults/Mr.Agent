@@ -52,6 +52,7 @@ export interface ChatRequest {
   thread_id?: string
   user_id?: string
   project_id?: string
+  verify?: boolean
 }
 
 export interface StreamHandlers {

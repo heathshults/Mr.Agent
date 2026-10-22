@@ -6,8 +6,10 @@ import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Container from '@mui/material/Container'
 import CssBaseline from '@mui/material/CssBaseline'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
+import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Toolbar from '@mui/material/Toolbar'
 import Tooltip from '@mui/material/Tooltip'
@@ -34,6 +36,7 @@ export default function App() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [threadId, setThreadId] = useState<string | undefined>()
+  const [verify, setVerify] = useState(false)
   const [health, setHealth] = useState<Health | null>(null)
   const [healthError, setHealthError] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
@@ -74,7 +77,7 @@ export default function App() {
 
       try {
         await streamChat(
-          { message, thread_id: threadId },
+          { message, thread_id: threadId, verify },
           {
             onStart: setThreadId,
             onStep: (step) =>
@@ -103,7 +106,7 @@ export default function App() {
         setBusy(false)
       }
     },
-    [busy, patchAssistant, threadId],
+    [busy, patchAssistant, threadId, verify],
   )
 
   const newChat = () => {
@@ -201,6 +204,14 @@ export default function App() {
                 Send
               </Button>
             </Stack>
+            <FormControlLabel
+              sx={{ mt: 0.5 }}
+              control={
+                <Switch size="small" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
+              }
+              label="Run generated Python code in the sandbox and self-correct (off = just show the code)"
+              slotProps={{ typography: { variant: 'caption' } }}
+            />
           </Container>
         </Box>
       </Box>

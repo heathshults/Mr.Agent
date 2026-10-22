@@ -5,6 +5,7 @@ container: no network, no capabilities, capped CPU/memory/PIDs, and a hard timeo
 """
 
 import logging
+import re
 import shutil
 import subprocess
 import tempfile
@@ -31,6 +32,20 @@ class Sandbox(Protocol):
     def run(self, files: dict[str, str], command: str) -> SandboxResult: ...
 
 
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9_./-]+$")
+
+
+def is_safe_path(name: str) -> bool:
+    path = PurePosixPath(name)
+    return bool(
+        name
+        and _SAFE_NAME.match(name)
+        and not path.is_absolute()
+        and ".." not in path.parts
+        and path.parts
+    )
+
+
 def validate_files(files: dict[str, str]) -> None:
     """Reject paths that could escape the sandbox directory and oversized payloads."""
     if not files:
@@ -38,8 +53,7 @@ def validate_files(files: dict[str, str]) -> None:
     if len(files) > MAX_FILES:
         raise ValueError(f"Too many files (max {MAX_FILES}).")
     for name, content in files.items():
-        path = PurePosixPath(name)
-        if path.is_absolute() or ".." in path.parts or not path.parts or "\\" in name:
+        if not is_safe_path(name):
             raise ValueError(f"Unsafe file path: {name!r}")
         if len(content.encode("utf-8")) > MAX_FILE_BYTES:
             raise ValueError(f"File too large: {name!r}")
