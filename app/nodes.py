@@ -42,9 +42,11 @@ def _is_server_parse_failure(exc: Exception) -> bool:
 ROUTER_PROMPT = (
     "You are the supervisor of an engineering assistant. Choose exactly one specialist for the "
     "user's latest request, using the conversation for context. "
-    "advisor = questions, advice, architecture, analysis of logs or data. "
-    "design = UI wireframes, screen layouts, component structure. "
-    "code = write, build, fix or test software."
+    "advisor = conceptual questions, explanations, advice, architecture, analysis of logs or data. "
+    "design = ONLY requests to design a visual screen, page layout or wireframe for a product. "
+    "code = any request for code, a snippet, a code example or syntax (in any language, "
+    "including CSS, HTML, SQL), or to write, build, fix or test software. "
+    "A request for an example of a language feature is code, not design."
 )
 ADVISOR_PROMPT = (
     "You are an elite AI systems architect and strategic advisor. Give concrete, actionable "
