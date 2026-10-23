@@ -15,7 +15,17 @@ class RouteDecision(BaseModel):
         "design: UI wireframes, layouts, screens. "
         "code: write, build, fix or test software."
     )
+    confidence: float = Field(
+        ge=0,
+        le=1,
+        description="How sure you are of the route: 1 = certain, 0.5 = torn between options, "
+        "0 = no idea.",
+    )
     reason: str = Field(description="One short sentence explaining the choice.")
+    clarifying_question: str | None = Field(
+        default=None,
+        description="If confidence is below 0.7, one short question that would settle the route.",
+    )
 
 
 class Insights(BaseModel):

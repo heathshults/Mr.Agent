@@ -18,6 +18,8 @@ class ProjectState(TypedDict, total=False):
     # Per-turn working data (reset by the intake node every turn)
     route: str
     route_reason: str
+    route_confidence: float
+    clarifying_question: str
     memory_context: str
     extracted_insights: list[str]
     current_analytics_report: dict[str, Any]

@@ -104,10 +104,14 @@ class _DemoStructured:
         if name == RouteDecision.__name__:
             words = _words(_last_human(messages))
             if words & DESIGN_WORDS:
-                return RouteDecision(route="design", reason="Demo: UI-related request.")
+                return RouteDecision(
+                    route="design", confidence=0.9, reason="Demo: UI-related request."
+                )
             if words & CODE_WORDS:
-                return RouteDecision(route="code", reason="Demo: software-building request.")
-            return RouteDecision(route="advisor", reason="Demo: general question.")
+                return RouteDecision(
+                    route="code", confidence=0.9, reason="Demo: software-building request."
+                )
+            return RouteDecision(route="advisor", confidence=0.9, reason="Demo: general question.")
         if name == Insights.__name__:
             return Insights(insights=["Demo insight: the supplied data was scanned for errors."])
         if name == WireframeSpec.__name__:

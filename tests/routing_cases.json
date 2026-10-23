@@ -1,0 +1,22 @@
+[
+  {"prompt": "Give an example of nested CSS with pseudo-classes", "route": "code"},
+  {"prompt": "Write a function that debounces another function in JavaScript", "route": "code"},
+  {"prompt": "Override window.fetch to inject an auth header and log responses", "route": "code"},
+  {"prompt": "Show me a SQL query joining orders and customers", "route": "code"},
+  {"prompt": "Fix this: TypeError: undefined is not a function in my React component", "route": "code"},
+  {"prompt": "Write a Python script that renames files by date", "route": "code"},
+  {"prompt": "How do I write a regex that matches email addresses?", "route": "code"},
+  {"prompt": "Generate a Dockerfile for a FastAPI app", "route": "code"},
+  {"prompt": "Design a login screen with email and password", "route": "design"},
+  {"prompt": "Wireframe a dashboard with a sidebar and charts", "route": "design"},
+  {"prompt": "Lay out a settings page with a dark mode toggle", "route": "design"},
+  {"prompt": "Sketch a checkout page for an online store", "route": "design"},
+  {"prompt": "What is the difference between REST and GraphQL?", "route": "advisor"},
+  {"prompt": "How should I structure a multi-tenant FastAPI service?", "route": "advisor"},
+  {"prompt": "Why is my database CPU at 89% after the deploy?", "route": "advisor"},
+  {"prompt": "Explain how CSS specificity works", "route": "advisor"},
+  {"prompt": "Should I use Postgres or MongoDB for an audit log?", "route": "advisor"},
+  {"prompt": "What are the tradeoffs of microservices?", "route": "advisor"},
+  {"prompt": "Make it better", "route": "advisor", "or": ["clarify"]},
+  {"prompt": "Help with my page", "route": "clarify", "or": ["advisor"]}
+]

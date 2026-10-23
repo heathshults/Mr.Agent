@@ -4,7 +4,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage
 from pydantic import ValidationError
 
-from app.nodes import CODE_FAILURE_MESSAGE, DESIGN_FAILURE_MESSAGE
+from app.nodes import CODE_FAILURE_MESSAGE
 from app.sandbox import SandboxResult
 from app.schemas import CodeBundle, RouteDecision, UINode, WireframeSpec
 from tests.conftest import FakeSandbox, ScriptedLLM, bundle, route, wireframe
@@ -51,7 +51,7 @@ def test_designer_degrades_gracefully_when_output_stays_invalid(make_graph):
     result = run(make_graph(llm), "Design a login page")
 
     assert result["wireframe_spec"] is None
-    assert result["messages"][-1].content == DESIGN_FAILURE_MESSAGE
+    assert result["messages"][-1].content == "Local test advice."  # advisor fallback
 
 
 def test_coder_with_invalid_output_skips_the_sandbox_and_reports(make_graph):

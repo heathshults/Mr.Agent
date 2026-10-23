@@ -78,7 +78,7 @@ def wireframe() -> WireframeSpec:
 
 
 def route(name: str) -> RouteDecision:
-    return RouteDecision(route=name, reason=f"because {name}")
+    return RouteDecision(route=name, confidence=1.0, reason=f"because {name}")
 
 
 @pytest.fixture

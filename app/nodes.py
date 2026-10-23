@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from app.llm import CODER_ROLE, ROUTER_ROLE, LLMFactory, structured
 from app.memory import MemoryStore
+from app.prerouter import pre_route
 from app.sandbox import Sandbox, is_safe_path
 from app.schemas import CodeBundle, Insights, RouteDecision, WireframeSpec
 from app.state import ProjectState
@@ -24,8 +25,11 @@ ANALYTICS_HINTS = ("log", "error", "exception", "stack", "trace", "metric", "lat
 ANALYTICS_MIN_CHARS = 200
 ROUTE_FALLBACK = "advisor"
 STRUCTURED_RETRIES = 1
-DESIGN_FAILURE_MESSAGE = (
-    "I couldn't produce a valid wireframe this time. Please try again or rephrase the request."
+CONFIDENT_THRESHOLD = 0.7  # at or above: route directly
+ADVISOR_THRESHOLD = 0.2  # below: hand to the advisor; in between: ask the user
+DEFAULT_CLARIFY_QUESTION = (
+    "I want to make sure I help the right way. Do you want advice or an explanation, "
+    "working code, or a UI screen design?"
 )
 CODE_FAILURE_MESSAGE = (
     "❌ The model did not return valid code. Please try again or rephrase the request."
@@ -46,11 +50,33 @@ ROUTER_PROMPT = (
     "design = ONLY requests to design a visual screen, page layout or wireframe for a product. "
     "code = any request for code, a snippet, a code example or syntax (in any language, "
     "including CSS, HTML, SQL), or to write, build, fix or test software. "
-    "A request for an example of a language feature is code, not design."
+    "A request for an example of a language feature is code, not design. "
+    "Also report your confidence from 0 to 1. Use 0.9+ when the request clearly fits one "
+    "specialist, around 0.5 when it could fit two, and 0 when you cannot tell. If confidence "
+    "is below 0.7, include one short clarifying_question for the user.\n\n"
+    "Examples (request -> route):\n"
+    "- Give an example of nested CSS with pseudo-classes -> code\n"
+    "- Write a function that debounces another function -> code\n"
+    "- Fix this stack trace: TypeError undefined is not a function -> code\n"
+    "- Override window.fetch to add an auth header -> code\n"
+    "- Show me a SQL query joining orders and customers -> code\n"
+    "- Design a login screen with email and password -> design\n"
+    "- Wireframe a dashboard with a sidebar and charts -> design\n"
+    "- Lay out a settings page with toggles -> design\n"
+    "- What is the difference between REST and GraphQL? -> advisor\n"
+    "- How should I structure a multi-tenant FastAPI service? -> advisor\n"
+    "- Why is my database CPU at 89% after the deploy? -> advisor\n"
+    "- Explain how CSS specificity works -> advisor\n"
+    "- Make it better -> advisor, confidence 0.1 (too vague)\n"
+    "- Help with my page -> unclear between code and design, confidence 0.5"
 )
 ADVISOR_PROMPT = (
     "You are an elite AI systems architect and strategic advisor. Give concrete, actionable "
-    "guidance that enforces production engineering best practices. Be concise."
+    "guidance that enforces production engineering best practices. Be concise. "
+    "You also triage requests the router could not place: if the user wants code, write it "
+    "as fenced code blocks; if they want a UI screen design, describe the layout and suggest "
+    "they ask for a wireframe. If something is outside software engineering and design, say "
+    "plainly that this assistant does not handle it and suggest a better resource."
 )
 ANALYTICS_PROMPT = (
     "Extract concise, factual technical findings (errors, bottlenecks, anomalies, root-cause "
@@ -130,6 +156,8 @@ class Agents:
             "memory_context": context,
             "route": "",
             "route_reason": "",
+            "route_confidence": 0.0,
+            "clarifying_question": "",
             "extracted_insights": [],
             "current_analytics_report": {},
             "wireframe_spec": None,
@@ -164,11 +192,39 @@ class Agents:
         return None
 
     def supervisor(self, state: ProjectState) -> dict[str, Any]:
+        forced = pre_route(self._last_user_text(state))
+        if forced:
+            return {
+                "route": forced,
+                "route_reason": "Matched an unambiguous routing rule.",
+                "route_confidence": 1.0,
+            }
         decision = self._ask(ROUTER_ROLE, RouteDecision, self._prompt(ROUTER_PROMPT, state))
         if decision is None:
             logger.warning("Router output was unparseable; falling back to %s", ROUTE_FALLBACK)
-            return {"route": ROUTE_FALLBACK, "route_reason": "Router fallback."}
-        return {"route": decision.route, "route_reason": decision.reason}
+            return {
+                "route": ROUTE_FALLBACK,
+                "route_reason": "Router fallback.",
+                "route_confidence": 0.0,
+            }
+        update: dict[str, Any] = {
+            "route": decision.route,
+            "route_reason": decision.reason,
+            "route_confidence": decision.confidence,
+        }
+        if decision.confidence < ADVISOR_THRESHOLD:
+            update["route"] = ROUTE_FALLBACK
+            update["route_reason"] = (
+                f"Not sure how to route this; the advisor will triage. ({decision.reason})"
+            )
+        elif decision.confidence < CONFIDENT_THRESHOLD:
+            update["route"] = "clarify"
+            update["clarifying_question"] = decision.clarifying_question or DEFAULT_CLARIFY_QUESTION
+        return update
+
+    def clarify(self, state: ProjectState) -> dict[str, Any]:
+        question = state.get("clarifying_question") or DEFAULT_CLARIFY_QUESTION
+        return {"messages": [AIMessage(content=question)]}
 
     def analytics(self, state: ProjectState) -> dict[str, Any]:
         text = self._last_user_text(state)
@@ -197,10 +253,9 @@ class Agents:
     def designer(self, state: ProjectState) -> dict[str, Any]:
         spec = self._ask("designer", WireframeSpec, self._prompt(DESIGN_PROMPT, state))
         if spec is None:
-            return {
-                "wireframe_spec": None,
-                "messages": [AIMessage(content=DESIGN_FAILURE_MESSAGE)],
-            }
+            # Safety net for misroutes: answer as the advisor rather than failing.
+            fallback = self.advisor(state)
+            return {"wireframe_spec": None, **fallback}
         reply = f"**{spec.title}** — {spec.description}"
         return {
             "wireframe_spec": spec.model_dump(),

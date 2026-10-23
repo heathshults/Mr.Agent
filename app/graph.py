@@ -14,6 +14,7 @@ ROUTES = {
     "design": "wireframe_designer",
     "code": "code_writer",
     "code_verified": "full_stack_coder",
+    "clarify": "clarify",
 }
 
 
@@ -55,6 +56,8 @@ def build_graph(
         ROUTES,
     )
     builder.add_edge("code_writer", "finalize")
+    builder.add_node("clarify", agents.clarify)
+    builder.add_edge("clarify", "finalize")
     builder.add_edge("analytics_engine", "advisor_expert")
     builder.add_edge("advisor_expert", "finalize")
     builder.add_edge("wireframe_designer", "finalize")
