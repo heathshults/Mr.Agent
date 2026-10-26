@@ -1,4 +1,4 @@
-export type Route = 'advisor' | 'design' | 'code'
+export type Route = 'advisor' | 'design' | 'code' | 'clarify' | 'out_of_scope'
 
 export interface UINode {
   component: string

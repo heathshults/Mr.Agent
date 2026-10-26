@@ -1,7 +1,7 @@
 import pytest
 from langchain_core.messages import HumanMessage
 
-from app.nodes import DEFAULT_CLARIFY_QUESTION
+from app.nodes import DEFAULT_CLARIFY_QUESTION, OUT_OF_SCOPE_MESSAGE
 from app.prerouter import pre_route
 from app.schemas import RouteDecision
 from tests.conftest import ScriptedLLM
@@ -80,8 +80,49 @@ def test_routing_case_file_is_well_formed():
     from pathlib import Path
 
     cases = json.loads((Path(__file__).parent / "routing_cases.json").read_text())
-    valid = {"advisor", "design", "code", "clarify"}
+    valid = {"advisor", "design", "code", "clarify", "out_of_scope"}
     assert len(cases) >= 20
     for case in cases:
         assert case["route"] in valid
         assert set(case.get("or", [])) <= valid
+
+
+def test_out_of_scope_gets_a_polite_refusal_with_referral(make_graph):
+    llm = ScriptedLLM(
+        structured={
+            RouteDecision: [
+                RouteDecision(
+                    route="out_of_scope",
+                    confidence=0.95,
+                    reason="medical",
+                    referral="A doctor or pharmacist is the right resource.",
+                )
+            ]
+        }
+    )
+    result = run(make_graph(llm), "What should I take for a headache?")
+
+    assert result["route"] == "out_of_scope"
+    reply = result["messages"][-1].content
+    assert reply.startswith(OUT_OF_SCOPE_MESSAGE)
+    assert "pharmacist" in reply
+    assert "advisor" not in llm.prompts and "text" not in llm.prompts
+
+
+def test_out_of_scope_without_referral_still_replies(make_graph):
+    llm = ScriptedLLM(
+        structured={
+            RouteDecision: [RouteDecision(route="out_of_scope", confidence=0.9, reason="x")]
+        }
+    )
+    result = run(make_graph(llm), "Plan my vacation")
+    assert result["messages"][-1].content == OUT_OF_SCOPE_MESSAGE
+
+
+def test_unsure_out_of_scope_asks_instead_of_refusing(make_graph):
+    llm = ScriptedLLM(
+        structured={
+            RouteDecision: [RouteDecision(route="out_of_scope", confidence=0.5, reason="x")]
+        }
+    )
+    assert run(make_graph(llm), "Tell me about licensing")["route"] == "clarify"

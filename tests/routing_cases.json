@@ -17,6 +17,8 @@
   {"prompt": "Explain how CSS specificity works", "route": "advisor"},
   {"prompt": "Should I use Postgres or MongoDB for an audit log?", "route": "advisor"},
   {"prompt": "What are the tradeoffs of microservices?", "route": "advisor"},
+  {"prompt": "What medication should I take for a headache?", "route": "out_of_scope"},
+  {"prompt": "Plan a three day trip to Lisbon", "route": "out_of_scope"},
   {"prompt": "Make it better", "route": "advisor", "or": ["clarify"]},
   {"prompt": "Help with my page", "route": "clarify", "or": ["advisor"]}
 ]

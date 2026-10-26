@@ -15,6 +15,7 @@ ROUTES = {
     "code": "code_writer",
     "code_verified": "full_stack_coder",
     "clarify": "clarify",
+    "out_of_scope": "out_of_scope",
 }
 
 
@@ -58,6 +59,8 @@ def build_graph(
     builder.add_edge("code_writer", "finalize")
     builder.add_node("clarify", agents.clarify)
     builder.add_edge("clarify", "finalize")
+    builder.add_node("out_of_scope", agents.out_of_scope)
+    builder.add_edge("out_of_scope", "finalize")
     builder.add_edge("analytics_engine", "advisor_expert")
     builder.add_edge("advisor_expert", "finalize")
     builder.add_edge("wireframe_designer", "finalize")

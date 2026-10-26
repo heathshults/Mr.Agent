@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-Route = Literal["advisor", "design", "code"]
+Route = Literal["advisor", "design", "code", "out_of_scope"]
 
 
 class RouteDecision(BaseModel):
@@ -13,7 +13,9 @@ class RouteDecision(BaseModel):
     route: Route = Field(
         description="advisor: questions, advice, analysis of logs/data. "
         "design: UI wireframes, layouts, screens. "
-        "code: write, build, fix or test software."
+        "code: write, build, fix or test software. "
+        "out_of_scope: not about software engineering or UI design (e.g. legal, medical, "
+        "travel, general trivia)."
     )
     confidence: float = Field(
         ge=0,
@@ -22,6 +24,10 @@ class RouteDecision(BaseModel):
         "0 = no idea.",
     )
     reason: str = Field(description="One short sentence explaining the choice.")
+    referral: str | None = Field(
+        default=None,
+        description="If out_of_scope, one short suggestion of where the user could go instead.",
+    )
     clarifying_question: str | None = Field(
         default=None,
         description="If confidence is below 0.7, one short question that would settle the route.",

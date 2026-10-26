@@ -27,6 +27,10 @@ ROUTE_FALLBACK = "advisor"
 STRUCTURED_RETRIES = 1
 CONFIDENT_THRESHOLD = 0.7  # at or above: route directly
 ADVISOR_THRESHOLD = 0.2  # below: hand to the advisor; in between: ask the user
+OUT_OF_SCOPE_MESSAGE = (
+    "That's outside what I handle here. I can help with software engineering advice, "
+    "code in any language, and UI screen design."
+)
 DEFAULT_CLARIFY_QUESTION = (
     "I want to make sure I help the right way. Do you want advice or an explanation, "
     "working code, or a UI screen design?"
@@ -50,6 +54,8 @@ ROUTER_PROMPT = (
     "design = ONLY requests to design a visual screen, page layout or wireframe for a product. "
     "code = any request for code, a snippet, a code example or syntax (in any language, "
     "including CSS, HTML, SQL), or to write, build, fix or test software. "
+    "out_of_scope = anything not about software engineering or UI design (legal, medical, "
+    "travel, trivia, etc.); give a one-line referral for where to go instead. "
     "A request for an example of a language feature is code, not design. "
     "Also report your confidence from 0 to 1. Use 0.9+ when the request clearly fits one "
     "specialist, around 0.5 when it could fit two, and 0 when you cannot tell. If confidence "
@@ -67,6 +73,8 @@ ROUTER_PROMPT = (
     "- How should I structure a multi-tenant FastAPI service? -> advisor\n"
     "- Why is my database CPU at 89% after the deploy? -> advisor\n"
     "- Explain how CSS specificity works -> advisor\n"
+    "- What's the best way to treat a sprained ankle? -> out_of_scope\n"
+    "- Draft a lease agreement for my tenant -> out_of_scope\n"
     "- Make it better -> advisor, confidence 0.1 (too vague)\n"
     "- Help with my page -> unclear between code and design, confidence 0.5"
 )
@@ -211,7 +219,10 @@ class Agents:
             "route": decision.route,
             "route_reason": decision.reason,
             "route_confidence": decision.confidence,
+            "clarifying_question": "",
         }
+        if decision.route == "out_of_scope":
+            update["referral"] = decision.referral or ""
         if decision.confidence < ADVISOR_THRESHOLD:
             update["route"] = ROUTE_FALLBACK
             update["route_reason"] = (
@@ -221,6 +232,12 @@ class Agents:
             update["route"] = "clarify"
             update["clarifying_question"] = decision.clarifying_question or DEFAULT_CLARIFY_QUESTION
         return update
+
+    def out_of_scope(self, state: ProjectState) -> dict[str, Any]:
+        message = OUT_OF_SCOPE_MESSAGE
+        if state.get("referral"):
+            message += f" {state['referral']}"
+        return {"messages": [AIMessage(content=message)]}
 
     def clarify(self, state: ProjectState) -> dict[str, Any]:
         question = state.get("clarifying_question") or DEFAULT_CLARIFY_QUESTION

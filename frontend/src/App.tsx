@@ -1,79 +1,92 @@
-import AddCommentIcon from '@mui/icons-material/AddComment'
-import SendIcon from '@mui/icons-material/Send'
-import AppBar from '@mui/material/AppBar'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Chip from '@mui/material/Chip'
-import Container from '@mui/material/Container'
-import CssBaseline from '@mui/material/CssBaseline'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import IconButton from '@mui/material/IconButton'
-import Stack from '@mui/material/Stack'
-import Switch from '@mui/material/Switch'
-import TextField from '@mui/material/TextField'
-import Toolbar from '@mui/material/Toolbar'
-import Tooltip from '@mui/material/Tooltip'
-import Typography from '@mui/material/Typography'
-import { ThemeProvider, createTheme } from '@mui/material/styles'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { getHealth, streamChat } from './api'
-import ChatMessageView, { type ChatMessage } from './components/ChatMessage'
-import type { Health } from './types'
+import AddCommentIcon from "@mui/icons-material/AddComment";
+import SendIcon from "@mui/icons-material/Send";
+import AppBar from "@mui/material/AppBar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Container from "@mui/material/Container";
+import CssBaseline from "@mui/material/CssBaseline";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
+import Toolbar from "@mui/material/Toolbar";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getHealth, streamChat } from "./api";
+import ChatMessageView, { type ChatMessage } from "./components/ChatMessage";
+import type { Health } from "./types";
 
-const theme = createTheme({ palette: { mode: 'light', primary: { main: '#1d4ed8' } } })
+const theme = createTheme({
+  palette: { mode: "dark", primary: { main: "#131b30" } },
+});
 
 const EXAMPLES = [
-  'Write a slugify function with unit tests',
-  'Design a sign-in screen',
-  'How should I structure a multi-tenant FastAPI service?',
-]
+  "Write a slugify function with unit tests",
+  "Design a sign-in screen",
+  "How should I structure a multi-tenant FastAPI service?",
+];
 
-let counter = 0
-const nextId = () => `m${++counter}`
+let counter = 0;
+const nextId = () => `m${++counter}`;
 
 export default function App() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [threadId, setThreadId] = useState<string | undefined>()
-  const [verify, setVerify] = useState(false)
-  const [health, setHealth] = useState<Health | null>(null)
-  const [healthError, setHealthError] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
-  const endRef = useRef<HTMLDivElement | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [threadId, setThreadId] = useState<string | undefined>();
+  const [verify, setVerify] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [healthError, setHealthError] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController()
+    const controller = new AbortController();
     getHealth(controller.signal)
       .then(setHealth)
       .catch((error: unknown) => {
-        if ((error as Error).name !== 'AbortError') setHealthError(true)
-      })
-    return () => controller.abort()
-  }, [])
+        if ((error as Error).name !== "AbortError") setHealthError(true);
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' })
-  }, [messages])
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [messages]);
 
-  const patchAssistant = useCallback((id: string, patch: (m: ChatMessage) => ChatMessage) => {
-    setMessages((current) => current.map((m) => (m.id === id ? patch(m) : m)))
-  }, [])
+  const patchAssistant = useCallback(
+    (id: string, patch: (m: ChatMessage) => ChatMessage) => {
+      setMessages((current) =>
+        current.map((m) => (m.id === id ? patch(m) : m)),
+      );
+    },
+    [],
+  );
 
   const send = useCallback(
     async (text: string) => {
-      const message = text.trim()
-      if (!message || busy) return
-      const assistantId = nextId()
+      const message = text.trim();
+      if (!message || busy) return;
+      const assistantId = nextId();
       setMessages((current) => [
         ...current,
-        { id: nextId(), role: 'user', content: message },
-        { id: assistantId, role: 'assistant', content: '', steps: [], pending: true },
-      ])
-      setInput('')
-      setBusy(true)
-      const controller = new AbortController()
-      abortRef.current = controller
+        { id: nextId(), role: "user", content: message },
+        {
+          id: assistantId,
+          role: "assistant",
+          content: "",
+          steps: [],
+          pending: true,
+        },
+      ]);
+      setInput("");
+      setBusy(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
 
       try {
         await streamChat(
@@ -81,7 +94,10 @@ export default function App() {
           {
             onStart: setThreadId,
             onStep: (step) =>
-              patchAssistant(assistantId, (m) => ({ ...m, steps: [...(m.steps ?? []), step] })),
+              patchAssistant(assistantId, (m) => ({
+                ...m,
+                steps: [...(m.steps ?? []), step],
+              })),
             onFinal: (result) =>
               patchAssistant(assistantId, (m) => ({
                 ...m,
@@ -90,51 +106,68 @@ export default function App() {
                 pending: false,
               })),
             onError: (error) =>
-              patchAssistant(assistantId, (m) => ({ ...m, error, pending: false })),
+              patchAssistant(assistantId, (m) => ({
+                ...m,
+                error,
+                pending: false,
+              })),
           },
           controller.signal,
-        )
+        );
       } catch (error) {
-        if ((error as Error).name !== 'AbortError') {
+        if ((error as Error).name !== "AbortError") {
           patchAssistant(assistantId, (m) => ({
             ...m,
-            error: 'Could not reach the Mr.Agent API. Is the backend running on port 8000?',
-          }))
+            error:
+              "Could not reach the Mr.Agent API. Is the backend running on port 8000?",
+          }));
         }
       } finally {
-        patchAssistant(assistantId, (m) => ({ ...m, pending: false }))
-        setBusy(false)
+        patchAssistant(assistantId, (m) => ({ ...m, pending: false }));
+        setBusy(false);
       }
     },
     [busy, patchAssistant, threadId, verify],
-  )
+  );
 
   const newChat = () => {
-    abortRef.current?.abort()
-    setMessages([])
-    setThreadId(undefined)
-    setBusy(false)
-  }
+    abortRef.current?.abort();
+    setMessages([]);
+    setThreadId(undefined);
+    setBusy(false);
+  };
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'grey.50' }}>
+      <Box
+        style={{ backgroundColor: "rgb(0, 0, 0 / 74%)" }}
+        sx={{
+          height: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          backgroundColor: "transparent",
+        }}
+      >
         <AppBar position="static" color="default" elevation={1}>
           <Toolbar sx={{ gap: 1.5 }}>
             <Typography variant="h6" sx={{ flexGrow: 1 }}>
               Mr.Agent
             </Typography>
-            {healthError && <Chip size="small" color="error" label="API offline" />}
-            {health?.demo_mode && <Chip size="small" color="warning" label="Demo mode" />}
+            {healthError && (
+              <Chip size="small" color="error" label="API offline" />
+            )}
+            {health?.demo_mode && (
+              <Chip size="small" color="warning" label="Demo mode" />
+            )}
             {health && !health.demo_mode && (
               <Chip
                 size="small"
-                color={health.llm_configured ? 'success' : 'warning'}
+                color={health.llm_configured ? "success" : "warning"}
                 label={
                   health.llm_configured
-                    ? `${health.llm_local ? 'Local · ' : ''}${health.model.split('/').pop()}`
-                    : 'No API key'
+                    ? `${health.llm_local ? "Local · " : ""}${health.model.split("/").pop()}`
+                    : "No API key"
                 }
               />
             )}
@@ -142,8 +175,12 @@ export default function App() {
               <Chip
                 size="small"
                 variant="outlined"
-                color={health.docker_available ? 'default' : 'warning'}
-                label={health.docker_available ? 'Docker ready' : 'Docker unavailable'}
+                color={health.docker_available ? "default" : "warning"}
+                label={
+                  health.docker_available
+                    ? "Docker ready"
+                    : "Docker unavailable"
+                }
               />
             )}
             <Tooltip title="New chat">
@@ -154,16 +191,34 @@ export default function App() {
           </Toolbar>
         </AppBar>
 
-        <Container maxWidth="md" sx={{ flex: 1, overflow: 'auto', py: 3 }}>
+        <Container
+          maxWidth="md"
+          sx={{
+            flex: 1,
+            overflow: "auto",
+            py: 3,
+            backgroundColor: "background.default",
+          }}
+        >
           {messages.length === 0 ? (
-            <Stack spacing={2} sx={{ mt: 8, alignItems: 'center' }}>
+            <Stack spacing={2} sx={{ mt: 8, alignItems: "center" }}>
               <Typography variant="h5">What should we build?</Typography>
               <Typography color="text.secondary" align="center">
-                Ask for advice, a UI wireframe, or working code that is tested in a sandbox.
+                Ask for advice, a UI wireframe, or working code that is tested
+                in a sandbox.
               </Typography>
-              <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Stack
+                direction="row"
+                useFlexGap
+                spacing={1}
+                sx={{ flexWrap: "wrap", justifyContent: "center" }}
+              >
                 {EXAMPLES.map((example) => (
-                  <Chip key={example} label={example} onClick={() => void send(example)} />
+                  <Chip
+                    key={example}
+                    label={example}
+                    onClick={() => void send(example)}
+                  />
                 ))}
               </Stack>
             </Stack>
@@ -177,14 +232,21 @@ export default function App() {
           )}
         </Container>
 
-        <Box component="form" sx={{ borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', py: 2 }}
+        <Box
+          component="form"
+          sx={{
+            borderTop: 1,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            py: 2,
+          }}
           onSubmit={(event) => {
-            event.preventDefault()
-            void send(input)
+            event.preventDefault();
+            void send(input);
           }}
         >
           <Container maxWidth="md">
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end" }}>
               <TextField
                 fullWidth
                 multiline
@@ -193,28 +255,39 @@ export default function App() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault()
-                    void send(input)
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void send(input);
                   }
                 }}
-                slotProps={{ htmlInput: { 'aria-label': 'Message', maxLength: 8000 } }}
+                slotProps={{
+                  htmlInput: { "aria-label": "Message", maxLength: 8000 },
+                }}
               />
-              <Button type="submit" variant="contained" endIcon={<SendIcon />} disabled={busy || !input.trim()}>
+              <Button
+                type="submit"
+                variant="contained"
+                endIcon={<SendIcon />}
+                disabled={busy || !input.trim()}
+              >
                 Send
               </Button>
             </Stack>
             <FormControlLabel
               sx={{ mt: 0.5 }}
               control={
-                <Switch size="small" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
+                <Switch
+                  size="small"
+                  checked={verify}
+                  onChange={(e) => setVerify(e.target.checked)}
+                />
               }
               label="Run generated Python code in the sandbox and self-correct (off = just show the code)"
-              slotProps={{ typography: { variant: 'caption' } }}
+              slotProps={{ typography: { variant: "caption" } }}
             />
           </Container>
         </Box>
       </Box>
     </ThemeProvider>
-  )
+  );
 }

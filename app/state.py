@@ -20,6 +20,7 @@ class ProjectState(TypedDict, total=False):
     route_reason: str
     route_confidence: float
     clarifying_question: str
+    referral: str
     memory_context: str
     extracted_insights: list[str]
     current_analytics_report: dict[str, Any]
