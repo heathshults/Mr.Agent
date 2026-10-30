@@ -1,0 +1,12 @@
+{
+  "name": "mr-agent",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm run backend\" \"npm run frontend\"",
+    "backend": "make backend",
+    "frontend": "make frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}
