@@ -99,7 +99,7 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
                 </Stack>
               )}
               {result && result.route === 'code' && result.build && (
-                <CodePanel files={result.files} build={result.build} />
+                <CodePanel files={result.files} build={result.build} threadId={result.thread_id} />
               )}
               {message.error && <Alert severity="error">{message.error}</Alert>}
             </>

@@ -246,13 +246,20 @@ export default function App() {
           }}
         >
           <Container maxWidth="md">
-            <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end" }}>
+            <Stack
+              direction="row"
+              spacing={0}
+              sx={{ alignItems: "center", position: "relative" }}
+            >
               <TextField
                 fullWidth
                 multiline
                 maxRows={6}
                 placeholder="Message Mr.Agent…  (Enter to send, Shift+Enter for a new line)"
                 value={input}
+                sx={{
+                  backgroundColor: "#050505",
+                }}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
@@ -267,10 +274,16 @@ export default function App() {
               <Button
                 type="submit"
                 variant="contained"
-                endIcon={<SendIcon />}
                 disabled={busy || !input.trim()}
+                sx={{
+                  backgroundColor: "transparent",
+                  position: "absolute",
+                  zIndex: 100,
+                  right: 0,
+                  height: "100%",
+                }}
               >
-                Send
+                <SendIcon />
               </Button>
             </Stack>
             <FormControlLabel

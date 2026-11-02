@@ -10,19 +10,23 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
 from app.config import Settings, load_settings
 from app.graph import build_graph
 from app.llm import MissingApiKeyError, build_llm_factory
+from app.packager import package_files, slugify
 from app.persistence import create_persistence
 from app.sandbox import DockerSandbox, docker_available
 
 logger = logging.getLogger(__name__)
 
 ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,100}$"
+
+# Hard-coded for now; expose as a UI option later.
+PACKAGE_WITH_SCAFFOLD = True
 
 
 class ChatRequest(BaseModel):
@@ -185,6 +189,31 @@ def create_app(graph: Any | None = None, settings: Settings | None = None) -> Fa
             if m.type in ("human", "ai")
         ]
         return {"thread_id": thread_id, "messages": messages}
+
+    @app.get("/api/threads/{thread_id}/package")
+    def package_thread(thread_id: str) -> Response:
+        if not re.match(ID_PATTERN, thread_id):
+            raise HTTPException(status_code=422, detail="Invalid thread id.")
+        values = app.state.graph.get_state({"configurable": {"thread_id": thread_id}}).values
+        files = values.get("files") or {}
+        if values.get("route") != "code" or not values.get("verify") or not files:
+            raise HTTPException(status_code=404, detail="No generated code to package.")
+        name = slugify(values.get("code_summary", "")[:40] or "project")
+        try:
+            data = package_files(
+                files,
+                name,
+                scaffold=PACKAGE_WITH_SCAFFOLD,
+                summary=values.get("code_summary", ""),
+                command=values.get("run_command", ""),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(
+            data,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        )
 
     return app
 

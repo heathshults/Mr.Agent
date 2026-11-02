@@ -40,3 +40,17 @@ export async function streamChat(
     }
   }
 }
+
+/** Download the verified project for a thread as a zip file. */
+export async function downloadPackage(threadId: string): Promise<void> {
+  const response = await fetch(`/api/threads/${encodeURIComponent(threadId)}/package`)
+  if (!response.ok) throw new Error(`Packaging failed (${response.status})`)
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'project.zip'
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

@@ -1,23 +1,42 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import DownloadIcon from '@mui/icons-material/Download'
 import ErrorIcon from '@mui/icons-material/Error'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
+import { downloadPackage } from '../api'
 import type { BuildResult } from '../types'
 
 interface Props {
   files: Record<string, string>
   build: BuildResult | null
+  threadId?: string
 }
 
-export default function CodePanel({ files, build }: Props) {
+export default function CodePanel({ files, build, threadId }: Props) {
   const names = Object.keys(files)
   const [selected, setSelected] = useState(0)
   const index = Math.min(selected, names.length - 1)
+  const [packaging, setPackaging] = useState(false)
+  const [packageError, setPackageError] = useState('')
+
+  const handlePackage = async () => {
+    if (!threadId) return
+    setPackaging(true)
+    setPackageError('')
+    try {
+      await downloadPackage(threadId)
+    } catch (error) {
+      setPackageError(error instanceof Error ? error.message : 'Packaging failed')
+    } finally {
+      setPackaging(false)
+    }
+  }
 
   return (
     <Stack spacing={1.5} data-testid="code-panel">
@@ -43,6 +62,23 @@ export default function CodePanel({ files, build }: Props) {
           >
             <code>{files[names[index]]}</code>
           </Box>
+        </Box>
+      )}
+      {names.length > 0 && threadId && (
+        <Box>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handlePackage}
+            disabled={packaging}
+          >
+            Package this code
+          </Button>
+          {packageError && (
+            <Alert severity="error" sx={{ mt: 1 }}>
+              {packageError}
+            </Alert>
+          )}
         </Box>
       )}
       {build?.output && (
