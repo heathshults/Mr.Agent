@@ -119,5 +119,3 @@ archive/    early prototypes kept for reference (not part of the app)
 
 Image/logo generation (the blueprint's asset node), vector/semantic memory (retrieval is
 Postgres full-text + recency today), authentication, and non-Python sandbox runtimes.
-
-LBU/http://localhost:12434/engines/v1:LM/docker.io/ai/gpt-oss:20B-UD-Q4_K_XL:sak/grok_d3f23b99e068e8dc59caad20324b668d_63b8e7552a969d0f5b435a326d750571301e8f24c03e452b0e723
