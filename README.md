@@ -3,11 +3,11 @@
 A multi-agent engineering assistant. Type a prompt in the web UI and a LangGraph
 supervisor routes it to a specialist:
 
-| Route | Agent(s) | Output |
-| --- | --- | --- |
-| `advisor` | Analytics → Advisor | Advice, with insights extracted from pasted logs/data |
-| `design` | Designer | A MUI component-tree wireframe, rendered live in the UI |
-| `code` | Coder | Code in any language as copyable markdown blocks. With the UI's "Run in sandbox" switch on (Python only), the code is tested in a locked-down Docker container and failures loop back to the coder (max `MAX_FIX_ATTEMPTS`) |
+| Route     | Agent(s)            | Output                                                                                                                                                                                                                      |
+| --------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `advisor` | Analytics → Advisor | Advice, with insights extracted from pasted logs/data                                                                                                                                                                       |
+| `design`  | Designer            | A MUI component-tree wireframe, rendered live in the UI                                                                                                                                                                     |
+| `code`    | Coder               | Code in any language as copyable markdown blocks. With the UI's "Run in sandbox" switch on (Python only), the code is tested in a locked-down Docker container and failures loop back to the coder (max `MAX_FIX_ATTEMPTS`) |
 
 Every run reads long-term memory first (per user + project) and writes a summary back
 when it finishes. Conversation state is checkpointed per thread.
@@ -66,18 +66,18 @@ Without `DATABASE_URL`, checkpoints and memory live in process memory and reset 
 All configuration is via environment variables; see [.env.example](.env.example).
 Never commit `.env`.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `LLM_BASE_URL` | `https://api.x.ai/v1` | OpenAI-compatible endpoint (local or hosted) |
-| `LLM_MODEL` / `LLM_ROUTER_MODEL` | `grok-4` | Model for agents / for routing |
-| `LLM_API_KEY` | – | Key for any endpoint; local endpoints need none |
-| `XAI_API_KEY` (or `SPACEX_API_KEY`) | – | Hosted Grok key (never sent to a local endpoint) |
-| `LLM_TIMEOUT_SECONDS` | `300` | Per-request timeout (local models can be slow) |
-| `DATABASE_URL` | – | PostgreSQL for checkpoints and long-term memory |
-| `SANDBOX_IMAGE` | `python:3.13-slim` | Image used to run generated code |
-| `SANDBOX_TIMEOUT_SECONDS` | `60` | Hard timeout per sandbox run |
-| `MAX_FIX_ATTEMPTS` | `3` | Coder ⇄ sandbox retries |
-| `MR_AGENT_DEMO` | off | Scripted offline responses |
+| Variable                            | Default               | Purpose                                          |
+| ----------------------------------- | --------------------- | ------------------------------------------------ |
+| `LLM_BASE_URL`                      | `https://api.x.ai/v1` | OpenAI-compatible endpoint (local or hosted)     |
+| `LLM_MODEL` / `LLM_ROUTER_MODEL`    | `grok-4`              | Model for agents / for routing                   |
+| `LLM_API_KEY`                       | –                     | Key for any endpoint; local endpoints need none  |
+| `XAI_API_KEY` (or `SPACEX_API_KEY`) | –                     | Hosted Grok key (never sent to a local endpoint) |
+| `LLM_TIMEOUT_SECONDS`               | `300`                 | Per-request timeout (local models can be slow)   |
+| `DATABASE_URL`                      | –                     | PostgreSQL for checkpoints and long-term memory  |
+| `SANDBOX_IMAGE`                     | `python:3.13-slim`    | Image used to run generated code                 |
+| `SANDBOX_TIMEOUT_SECONDS`           | `60`                  | Hard timeout per sandbox run                     |
+| `MAX_FIX_ATTEMPTS`                  | `3`                   | Coder ⇄ sandbox retries                          |
+| `MR_AGENT_DEMO`                     | off                   | Scripted offline responses                       |
 
 ## API
 
@@ -119,3 +119,5 @@ archive/    early prototypes kept for reference (not part of the app)
 
 Image/logo generation (the blueprint's asset node), vector/semantic memory (retrieval is
 Postgres full-text + recency today), authentication, and non-Python sandbox runtimes.
+
+LBU/http://localhost:12434/engines/v1:LM/docker.io/ai/gpt-oss:20B-UD-Q4_K_XL:sak/grok_d3f23b99e068e8dc59caad20324b668d_63b8e7552a969d0f5b435a326d750571301e8f24c03e452b0e723
