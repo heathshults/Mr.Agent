@@ -20,8 +20,9 @@ from app.llm import MissingApiKeyError, build_llm_factory
 from app.packager import package_files, slugify
 from app.persistence import create_persistence
 from app.sandbox import DockerSandbox, docker_available
+from app.web_packager import WebFramework, package_web_project
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error.mr_agent")
 
 ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,100}$"
 
@@ -35,6 +36,11 @@ class ChatRequest(BaseModel):
     user_id: str = Field(default="anonymous", pattern=ID_PATTERN)
     project_id: str = Field(default="default", pattern=ID_PATTERN)
     verify: bool = False
+
+
+class WebPackageRequest(BaseModel):
+    reply: str = Field(min_length=1, max_length=2_000_000)
+    framework: WebFramework
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:
@@ -115,6 +121,12 @@ def create_app(graph: Any | None = None, settings: Settings | None = None) -> Fa
         else:
             app.state.graph = graph
             app.state.backend = "injected"
+        logger.info(
+            "Application started: model=%s demo=%s memory=%s",
+            settings.model,
+            settings.demo_mode,
+            app.state.backend,
+        )
         yield
         if persistence is not None:
             persistence.close()
@@ -143,33 +155,44 @@ def create_app(graph: Any | None = None, settings: Settings | None = None) -> Fa
     def chat(request: ChatRequest) -> dict[str, Any]:
         thread_id = request.thread_id or uuid.uuid4().hex
         config = {"configurable": {"thread_id": thread_id}}
+        run_id = uuid.uuid4().hex
+        logger.info("Agent run started: run=%s streaming=false verify=%s", run_id, request.verify)
         try:
             app.state.graph.invoke(_graph_input(request), config)
         except MissingApiKeyError as exc:
+            logger.warning("Agent run failed: run=%s reason=missing_api_key", run_id)
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except Exception as exc:
-            logger.exception("Agent run failed")
+            logger.exception("Agent run failed: run=%s", run_id)
             raise HTTPException(status_code=502, detail="The agent run failed.") from exc
-        return snapshot(app.state.graph, config)
+        result = snapshot(app.state.graph, config)
+        logger.info("Agent run completed: run=%s route=%s", run_id, result["route"])
+        return result
 
     @app.post("/api/chat/stream")
     def chat_stream(request: ChatRequest) -> StreamingResponse:
         thread_id = request.thread_id or uuid.uuid4().hex
         config = {"configurable": {"thread_id": thread_id}}
+        run_id = uuid.uuid4().hex
 
         def events() -> Iterator[str]:
+            logger.info("Agent run started: run=%s streaming=true verify=%s", run_id, request.verify)
             yield _sse("start", {"thread_id": thread_id})
             try:
                 for chunk in app.state.graph.stream(
                     _graph_input(request), config, stream_mode="updates"
                 ):
                     for node, update in chunk.items():
+                        logger.info("Agent step completed: run=%s node=%s", run_id, node)
                         yield _sse("step", describe_step(node, update))
-                yield _sse("final", snapshot(app.state.graph, config))
+                result = snapshot(app.state.graph, config)
+                logger.info("Agent run completed: run=%s route=%s", run_id, result["route"])
+                yield _sse("final", result)
             except MissingApiKeyError as exc:
+                logger.warning("Agent run failed: run=%s reason=missing_api_key", run_id)
                 yield _sse("error", {"code": "missing_api_key", "message": str(exc)})
             except Exception:
-                logger.exception("Agent run failed")
+                logger.exception("Agent run failed: run=%s", run_id)
                 yield _sse("error", {"code": "agent_failed", "message": "The agent run failed."})
 
         return StreamingResponse(
@@ -213,6 +236,18 @@ def create_app(graph: Any | None = None, settings: Settings | None = None) -> Fa
             data,
             media_type="application/zip",
             headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        )
+
+    @app.post("/api/package/web")
+    def package_web(request: WebPackageRequest) -> Response:
+        try:
+            data = package_web_project(request.reply, request.framework)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(
+            data,
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="generated-project.zip"'},
         )
 
     return app

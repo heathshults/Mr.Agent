@@ -99,8 +99,10 @@ DESIGN_PROMPT = (
 BUILD_FAILURE_MARKER = "PREVIOUS BUILD FAILURE:"
 CODE_WRITER_PROMPT = (
     "You are a senior software engineer. Write the requested code in whatever language or "
-    "framework fits the request. For each file, write its path as a short heading, then the "
-    "complete code in a fenced block tagged with the language. Follow with a brief note on "
+    "framework fits the request. For each file, write its relative path alone on a line as a "
+    "bold label (for example **src/App.jsx**), then the complete code in a fenced block tagged "
+    "with the language. Every fenced block of code must be preceded by such a path label; put "
+    "shell commands in sh blocks. Follow with a brief note on "
     "how to use it. The user will copy the code into their own project, so do not add test "
     "harnesses unless they ask for them."
 )

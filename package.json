@@ -8,5 +8,10 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.0"
+  },
+  "dependencies": {
+    "@ai-sdk/xai": "^5.0.54",
+    "ai": "^7.0.187",
+    "zod": "^4.6.7"
   }
 }

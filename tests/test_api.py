@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,6 +95,22 @@ def test_stream_emits_steps_then_final(make_graph, settings):
         "finalize",
     ]
     assert events[-1][1]["build"]["attempts"] == 2
+
+
+def test_stream_logs_steps_without_prompt_or_response(make_graph, settings, caplog):
+    llm = ScriptedLLM(structured={RouteDecision: [route("advisor")]}, text="private response")
+    with (
+        caplog.at_level(logging.INFO, logger="uvicorn.error.mr_agent"),
+        client_for(make_graph(llm), settings) as client,
+    ):
+        response = client.post("/api/chat/stream", json={"message": "private prompt"})
+
+    assert parse_sse(response.text)[-1][0] == "final"
+    assert "Agent run started" in caplog.text
+    assert "node=supervisor" in caplog.text
+    assert "Agent run completed" in caplog.text
+    assert "private prompt" not in caplog.text
+    assert "private response" not in caplog.text
 
 
 def test_missing_api_key_is_reported_clearly(settings):

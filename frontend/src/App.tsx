@@ -1,10 +1,13 @@
 import AddCommentIcon from "@mui/icons-material/AddComment";
 import SendIcon from "@mui/icons-material/Send";
 import AppBar from "@mui/material/AppBar";
+import { styled } from "@mui/material/styles";
+import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
+import Grid from "@mui/material/Grid";
 import CssBaseline from "@mui/material/CssBaseline";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
@@ -19,9 +22,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getHealth, streamChat } from "./api";
 import ChatMessageView, { type ChatMessage } from "./components/ChatMessage";
 import type { Health } from "./types";
+import "./global.css";
 
 const theme = createTheme({
-  palette: { mode: "dark", primary: { main: "#131b30" } },
+  palette: { mode: "dark", primary: { main: "#212129" } },
+  // palette: { mode: "dark", primary: { main: "#131b30" } },
 });
 
 const EXAMPLES = [
@@ -79,6 +84,7 @@ export default function App() {
           id: assistantId,
           role: "assistant",
           content: "",
+          request: message,
           steps: [],
           pending: true,
         },
@@ -146,10 +152,13 @@ export default function App() {
           height: "100vh",
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "transparent",
-        }}
-      >
-        <AppBar position="static" color="default" elevation={1}>
+          backgroundColor: "#212129",
+        }}>
+        <AppBar
+          position="static"
+          color="default"
+          sx={{ backgroundColor: "#212129" }}
+          elevation={1}>
           <Toolbar sx={{ gap: 1.5 }}>
             <Typography variant="h6" sx={{ flexGrow: 1 }}>
               Mr.Agent
@@ -199,7 +208,9 @@ export default function App() {
             py: 3,
             backgroundColor: "background.default",
           }}
-        >
+          classes={{
+            root: "scrollbar-thin, scrollbar-thumb-slate-500, scrollbar-track-slate-100",
+          }}>
           {messages.length === 0 ? (
             <Stack spacing={2} sx={{ mt: 8, alignItems: "center" }}>
               <Typography variant="h5">What should we build?</Typography>
@@ -211,8 +222,7 @@ export default function App() {
                 direction="row"
                 useFlexGap
                 spacing={1}
-                sx={{ flexWrap: "wrap", justifyContent: "center" }}
-              >
+                sx={{ flexWrap: "wrap", justifyContent: "center" }}>
                 {EXAMPLES.map((example) => (
                   <Chip
                     key={example}
@@ -243,49 +253,56 @@ export default function App() {
           onSubmit={(event) => {
             event.preventDefault();
             void send(input);
-          }}
-        >
+          }}>
           <Container maxWidth="md">
-            <Stack
-              direction="row"
-              spacing={0}
-              sx={{ alignItems: "center", position: "relative" }}
-            >
-              <TextField
-                fullWidth
-                multiline
-                maxRows={6}
-                placeholder="Message Mr.Agent…  (Enter to send, Shift+Enter for a new line)"
-                value={input}
-                sx={{
-                  backgroundColor: "#050505",
-                }}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void send(input);
-                  }
-                }}
-                slotProps={{
-                  htmlInput: { "aria-label": "Message", maxLength: 8000 },
-                }}
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={busy || !input.trim()}
-                sx={{
-                  backgroundColor: "transparent",
-                  position: "absolute",
-                  zIndex: 100,
-                  right: 0,
-                  height: "100%",
-                }}
-              >
-                <SendIcon />
-              </Button>
-            </Stack>
+            <Box sx={{ flexGrow: 1 }}>
+              <Grid container spacing={0}>
+                <Grid size="grow">
+                  <TextField
+                    fullWidth
+                    multiline
+                    maxRows={6}
+                    placeholder="Message Mr.Agent…  (Enter to send, Shift+Enter for a new line)"
+                    value={input}
+                    sx={{
+                      // backgroundColor: "#050505",
+                      // padding: "2rem 100px 2rem 2rem !important",
+                      height: "100%",
+                    }}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void send(input);
+                      }
+                    }}
+                    slotProps={{
+                      htmlInput: {
+                        "aria-label": "Message",
+                        maxLength: 8000,
+                      },
+                    }}
+                  />
+                </Grid>
+                <Grid sx={{ width: "64px" }}>
+                  <Button
+                    type="submit"
+                    aria-label="Send"
+                    variant="contained"
+                    disabled={busy || !input.trim()}
+                    sx={{
+                      backgroundColor: "transparent",
+                      width: "100%",
+                      height: "100%",
+                      borderRadiusTopLeft: 0,
+                      borderRadiusBottomLeft: 0,
+                    }}>
+                    <SendIcon />
+                  </Button>
+                </Grid>
+              </Grid>
+            </Box>
+
             <FormControlLabel
               sx={{ mt: 0.5 }}
               control={

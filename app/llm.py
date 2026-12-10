@@ -8,7 +8,7 @@ from langchain_openai import ChatOpenAI
 
 from app.config import Settings
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error.mr_agent")
 
 LLMFactory = Callable[[str], Any]
 
@@ -44,6 +44,7 @@ def build_llm_factory(settings: Settings) -> LLMFactory:
             )
         model = settings.router_model if role == ROUTER_ROLE else settings.model
         temperature = 0.0 if role in (ROUTER_ROLE, CODER_ROLE) else 0.2
+        logger.info("Creating LLM client: role=%s model=%s", role, model)
         return ChatOpenAI(
             model=model,
             api_key=settings.llm_api_key,

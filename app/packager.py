@@ -71,11 +71,14 @@ def package_files(
     validate_files(files)
     if len({str(PurePosixPath(p)) for p in files}) != len(files):
         raise ValueError("Duplicate file paths.")
-    root = slugify(project_name)
     contents = dict(files)
     if scaffold:
         contents.update(scaffold_files(files, project_name, summary, command))
+    return create_archive(contents, project_name)
 
+
+def create_archive(contents: dict[str, str], project_name: str) -> bytes:
+    root = slugify(project_name)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(contents):

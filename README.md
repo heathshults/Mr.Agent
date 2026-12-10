@@ -10,7 +10,8 @@ supervisor routes it to a specialist:
 | `code`    | Coder               | Code in any language as copyable markdown blocks. With the UI's "Run in sandbox" switch on (Python only), the code is tested in a locked-down Docker container and failures loop back to the coder (max `MAX_FIX_ATTEMPTS`) |
 
 Every run reads long-term memory first (per user + project) and writes a summary back
-when it finishes. Conversation state is checkpointed per thread.
+when it finishes. Conversation state is checkpointed per thread. While a run is in progress,
+the chat shows an activity bar and updates its status as agent steps complete.
 
 ```
 React + MUI (Vite)  ──/api──▶  FastAPI (SSE)  ──▶  LangGraph  ──▶  LLM (any OpenAI-compatible endpoint:
@@ -85,6 +86,16 @@ Never commit `.env`.
 - `POST /api/chat` – `{message, thread_id?, user_id?, project_id?}` → full result
 - `POST /api/chat/stream` – same input; server-sent events `start`, `step`, `final`, `error`
 - `GET /api/threads/{thread_id}` – conversation history
+- `POST /api/package/web` – package file-labelled code blocks as HTML, React/Vite, or Next.js
+
+For code responses, choose a project type and use **Package this code**. The ZIP preserves
+named files and adds missing framework scaffolding; file paths must appear immediately above
+closed code fences, and relative imports must resolve to included
+files. Existing dependency versions are preserved and missing versions generally use `latest`
+(React pairs match an existing version; legacy Tailwind directives use Tailwind 3).
+Review the generated code and dependencies: packages are
+not installed or build-verified by the app. Non-literal imports are listed in `PACKAGING-NOTES.md`
+for manual review. Sandbox-verified Python projects retain their existing download option.
 
 Interactive docs: http://localhost:8000/docs
 
@@ -104,6 +115,13 @@ TEST_DATABASE_URL=postgresql://... pytest  # also runs the live PostgreSQL test
 ```
 
 Docker-marked tests run real containers and skip automatically if Docker is unavailable.
+
+## Diagnostics
+
+The browser console logs API request status and streamed agent steps. The backend terminal
+logs agent runs, steps, and LLM client selection. These diagnostic messages omit prompts,
+responses, and API keys; error tracebacks may contain additional details, so review them
+before sharing.
 
 ## Layout
 

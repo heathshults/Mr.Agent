@@ -1,7 +1,7 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import LinearProgress from '@mui/material/LinearProgress'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -9,12 +9,14 @@ import Markdown from 'react-markdown'
 import type { ChatResult, Step } from '../types'
 import CodePanel from './CodePanel'
 import CopyableCode from './CopyableCode'
+import WebPackage from './WebPackage'
 import WireframePreview from './WireframePreview'
 
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+  request?: string
   steps?: Step[]
   result?: ChatResult
   pending?: boolean
@@ -33,7 +35,7 @@ const STEP_LABELS: Record<string, string> = {
   finalize: 'Finalize',
 }
 
-function StepChips({ steps, pending }: { steps: Step[]; pending?: boolean }) {
+function StepChips({ steps }: { steps: Step[] }) {
   return (
     <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }} aria-label="Agent steps">
       {steps.map((step, index) => (
@@ -45,7 +47,6 @@ function StepChips({ steps, pending }: { steps: Step[]; pending?: boolean }) {
           label={step.detail ? `${STEP_LABELS[step.node] ?? step.node}: ${step.detail}` : (STEP_LABELS[step.node] ?? step.node)}
         />
       ))}
-      {pending && <CircularProgress size={18} aria-label="Working" />}
     </Stack>
   )
 }
@@ -53,6 +54,7 @@ function StepChips({ steps, pending }: { steps: Step[]; pending?: boolean }) {
 export default function ChatMessageView({ message }: { message: ChatMessage }) {
   const isUser = message.role === 'user'
   const { result } = message
+  const lastStep = message.steps?.at(-1)
 
   return (
     <Box sx={{ display: 'flex', justifyContent: isUser ? 'flex-end' : 'flex-start' }}>
@@ -74,9 +76,18 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
           ) : (
             <>
               {message.steps && message.steps.length > 0 && (
-                <StepChips steps={message.steps} pending={message.pending} />
+                <StepChips steps={message.steps} />
               )}
-              {message.pending && !message.steps?.length && <CircularProgress size={18} aria-label="Working" />}
+              {message.pending && (
+                <Box role="status" aria-live="polite">
+                  <Typography variant="caption" color="text.secondary">
+                    {lastStep
+                      ? `${STEP_LABELS[lastStep.node] ?? lastStep.node} completed. Working on the next step...`
+                      : 'Starting agent...'}
+                  </Typography>
+                  <LinearProgress aria-label="Agent working" color="info" />
+                </Box>
+              )}
               {message.content && (
                 <Box sx={{ '& p': { m: 0 }, '& p + p': { mt: 1 }, '& pre': { my: 1 } }}>
                   <Markdown components={{ pre: CopyableCode }}>{message.content}</Markdown>
@@ -100,6 +111,9 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
               )}
               {result && result.route === 'code' && result.build && (
                 <CodePanel files={result.files} build={result.build} threadId={result.thread_id} />
+              )}
+              {result && result.route === 'code' && !result.build && (
+                <WebPackage reply={result.reply} request={message.request ?? ''} />
               )}
               {message.error && <Alert severity="error">{message.error}</Alert>}
             </>
