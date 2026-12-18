@@ -1,8 +1,9 @@
 {
   "name": "mr-agent",
   "private": true,
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm run backend\" \"npm run frontend\"",
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"pnpm backend\" \"pnpm frontend\"",
     "backend": "make backend",
     "frontend": "make frontend"
   },

@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
-import * as api from './api'
-import type { ChatResult, StreamHandlers } from './types'
+import MrAgentUI from './MrAgentUI'
+import * as api from '../lib/api'
+import type { ChatResult, StreamHandlers } from '../types'
 
-vi.mock('./api')
+vi.mock('../lib/api')
 
 const result: ChatResult = {
   thread_id: 't1',
@@ -39,7 +39,7 @@ describe('App', () => {
       return new Promise<void>((resolve) => { finish = resolve })
     })
 
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'hello{Enter}')
     expect(screen.getByRole('progressbar', { name: 'Agent working' })).toBeInTheDocument()
     expect(screen.getByText('Starting agent...')).toBeInTheDocument()
@@ -64,7 +64,7 @@ describe('App', () => {
       handlers.onFinal?.(result)
     })
 
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'Write a slugify function')
     await userEvent.click(screen.getByRole('button', { name: /send/i }))
 
@@ -83,7 +83,7 @@ describe('App', () => {
     vi.mocked(api.streamChat).mockImplementation(async (_request, handlers) => {
       handlers.onFinal?.({ ...result, route: 'advisor', build: null, files: {} })
     })
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'one{Enter}')
     await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1))
     expect(vi.mocked(api.streamChat).mock.calls[0][0]).toMatchObject({ verify: false })
@@ -99,7 +99,7 @@ describe('App', () => {
       handlers.onStart?.('t1')
       handlers.onFinal?.({ ...result, route: 'advisor', build: null, files: {} })
     })
-    render(<App />)
+    render(<MrAgentUI />)
     const input = screen.getByLabelText('Message')
     await userEvent.type(input, 'first{Enter}')
     await screen.findByText('Tests passed in the sandbox.')
@@ -116,7 +116,7 @@ describe('App', () => {
     vi.mocked(api.streamChat).mockImplementation(async (_request, handlers) => {
       handlers.onError?.('No LLM API key is set.', 'missing_api_key')
     })
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'hello{Enter}')
     expect(await screen.findByText('No LLM API key is set.')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar', { name: 'Agent working' })).not.toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('App', () => {
       handlers.onFinal?.({ ...result, reply, build: null, files: {} })
     })
     vi.mocked(api.downloadWebPackage).mockResolvedValue()
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'Build an app{Enter}')
     const select = await screen.findByLabelText('Package as Standard HTML, React or Next.js')
     const button = screen.getByRole('button', { name: 'Package this code' })
@@ -143,7 +143,7 @@ describe('App', () => {
       handlers.onFinal?.({ ...result, reply: 'Generated code', build: null, files: {} })
     })
     vi.mocked(api.downloadWebPackage).mockRejectedValue(new Error('No named files'))
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'Build a Next.js app{Enter}')
     const select = await screen.findByLabelText('Package as Standard HTML, React or Next.js')
     expect(select).toHaveValue('next')
@@ -153,7 +153,7 @@ describe('App', () => {
 
   it('shows a connection error when the API is unreachable', async () => {
     vi.mocked(api.streamChat).mockRejectedValue(new TypeError('Failed to fetch'))
-    render(<App />)
+    render(<MrAgentUI />)
     await userEvent.type(screen.getByLabelText('Message'), 'hello{Enter}')
     expect(await screen.findByText(/Could not reach the Mr.Agent API/)).toBeInTheDocument()
   })

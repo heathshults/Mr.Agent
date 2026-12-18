@@ -14,7 +14,7 @@ when it finishes. Conversation state is checkpointed per thread. While a run is 
 the chat shows an activity bar and updates its status as agent steps complete.
 
 ```
-React + MUI (Vite)  ──/api──▶  FastAPI (SSE)  ──▶  LangGraph  ──▶  LLM (any OpenAI-compatible endpoint:
+Next.js + MUI  ──/api (route handlers)──▶  FastAPI (SSE)  ──▶  LangGraph  ──▶  LLM (any OpenAI-compatible endpoint:
                                                        │              local Docker Model Runner, or Grok)
                                                        ├──▶ Docker sandbox (no network, capped CPU/RAM)
                                                        └──▶ PostgreSQL (checkpoints + memory) or in-memory
@@ -22,7 +22,7 @@ React + MUI (Vite)  ──/api──▶  FastAPI (SSE)  ──▶  LangGraph  �
 
 ## Prerequisites
 
-Python 3.10+ (3.13 recommended), Node 20.19+, and Docker (for the code sandbox and Postgres).
+Python 3.10+ (3.13 recommended), Node 20.19+, pnpm 10, and Docker (for the code sandbox and Postgres).
 
 ## Quick start
 
@@ -32,8 +32,12 @@ make sandbox-image     # docker pull python:3.13-slim
 make local-model       # enable Docker Model Runner + pull the local LLM (~12 GB)
 cp .env.example .env   # defaults point at the local model
 make backend           # terminal 1 → http://localhost:8000
-make frontend          # terminal 2 → http://localhost:5173
+make frontend          # terminal 2 → http://localhost:3000
 ```
+
+The Next.js route handlers (`frontend/app/api/`) call the FastAPI backend at
+`http://localhost:8000`; set `BACKEND_API_URL` (for example in `frontend/.env.local`) to change it.
+Frontend commands use pnpm: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`.
 
 ### Local LLM (no internet or API key)
 
@@ -127,7 +131,7 @@ before sharing.
 
 ```
 app/        api.py (FastAPI) · graph.py · nodes.py · memory.py · sandbox.py · llm.py · persistence.py
-frontend/   React + MUI chat UI
+frontend/   Next.js (App Router) + MUI chat UI
 tests/      pytest suite
 docs/       architecture notes and the original blueprint
 archive/    early prototypes kept for reference (not part of the app)

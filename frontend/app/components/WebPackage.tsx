@@ -6,7 +6,7 @@ import NativeSelect from '@mui/material/NativeSelect'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useId, useState } from 'react'
-import { downloadWebPackage } from '../api'
+import { downloadWebPackage } from '../lib/api'
 import type { WebFramework } from '../types'
 
 function requestedFramework(request: string): WebFramework | '' {

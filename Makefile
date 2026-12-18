@@ -6,7 +6,8 @@ local-model:
 
 install:
 	python3 -m venv .venv313 && .venv313/bin/python -m pip install -e ".[dev]"
-	cd frontend && npm install
+	pnpm install
+	cd frontend && pnpm install
 
 sandbox-image:
 	docker pull python:3.13-slim
@@ -18,8 +19,8 @@ backend:
 	.venv313/bin/uvicorn app.api:app --reload --port 8000
 
 frontend:
-	cd frontend && npm run dev
+	cd frontend && pnpm dev
 
 test:
 	.venv313/bin/python -m pytest
-	cd frontend && npm test
+	cd frontend && pnpm test

@@ -9,7 +9,7 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
-import { downloadPackage } from '../api'
+import { downloadPackage } from '../lib/api'
 import type { BuildResult } from '../types'
 
 interface Props {

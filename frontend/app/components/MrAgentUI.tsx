@@ -1,14 +1,14 @@
+"use client";
 import AddCommentIcon from "@mui/icons-material/AddComment";
 import SendIcon from "@mui/icons-material/Send";
 import AppBar from "@mui/material/AppBar";
-import { styled } from "@mui/material/styles";
-import Paper from "@mui/material/Paper";
+// import { styled } from "@mui/material/styles";
+// import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
-import CssBaseline from "@mui/material/CssBaseline";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
@@ -17,17 +17,11 @@ import TextField from "@mui/material/TextField";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getHealth, streamChat } from "./api";
-import ChatMessageView, { type ChatMessage } from "./components/ChatMessage";
-import type { Health } from "./types";
-import "./global.css";
-
-const theme = createTheme({
-  palette: { mode: "dark", primary: { main: "#212129" } },
-  // palette: { mode: "dark", primary: { main: "#131b30" } },
-});
+import { getHealth, streamChat } from "../lib/api";
+import ChatMessageView, { type ChatMessage } from "./ChatMessage";
+import AppAppBar from "./AppAppBar";
+import type { Health } from "../types";
 
 const EXAMPLES = [
   "Write a slugify function with unit tests",
@@ -38,7 +32,7 @@ const EXAMPLES = [
 let counter = 0;
 const nextId = () => `m${++counter}`;
 
-export default function App() {
+export default function MrAgentUI() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,10 +116,12 @@ export default function App() {
         );
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
+          const unreachable = error instanceof TypeError;
           patchAssistant(assistantId, (m) => ({
             ...m,
-            error:
-              "Could not reach the Mr.Agent API. Is the backend running on port 8000?",
+            error: unreachable
+              ? "Could not reach the Mr.Agent API. Is the backend running on port 8000?"
+              : (error as Error).message,
           }));
         }
       } finally {
@@ -144,8 +140,7 @@ export default function App() {
   };
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <>
       <Box
         style={{ backgroundColor: "rgb(0, 0, 0 / 74%)" }}
         sx={{
@@ -200,12 +195,15 @@ export default function App() {
           </Toolbar>
         </AppBar>
 
+        <AppAppBar />
+
         <Container
           maxWidth="md"
           sx={{
             flex: 1,
             overflow: "auto",
             py: 3,
+            px: 0,
             backgroundColor: "background.default",
           }}
           classes={{
@@ -318,6 +316,6 @@ export default function App() {
           </Container>
         </Box>
       </Box>
-    </ThemeProvider>
+    </>
   );
 }

@@ -12,7 +12,7 @@ const theme = createTheme({
   palette: { mode: "dark", primary: { main: "#131b30" } },
 });
 
-const Item = styled(Paper)(({ theme }) => ({
+const ItemPaper = styled(Paper)(({ theme }) => ({
   backgroundColor: "rgb(17, 23, 29)",
   ...theme.typography.body2,
   padding: theme.spacing(1),
@@ -28,7 +28,7 @@ const Item: React.FC<ItemProps> = ({ children }) => {
     <>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <Item>{children}</Item>
+        <ItemPaper>{children}</ItemPaper>
       </ThemeProvider>
     </>
   );
