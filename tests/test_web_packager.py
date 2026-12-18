@@ -194,6 +194,24 @@ npm install
     }
 
 
+def test_single_html_page_is_promoted_to_index():
+    with archive("```html\n<h1>Hi</h1>\n```\n", "html") as result:
+        assert b"<h1>Hi</h1>" in result.read("generated-project/index.html")
+        assert b"untitled_0.html" in result.read("generated-project/PACKAGING-NOTES.md")
+    with archive("**home.html**\n```html\n<h1>Hi</h1>\n```\n", "html") as result:
+        assert "generated-project/home.html" not in result.namelist()
+        assert b"`home.html` was renamed" in result.read("generated-project/PACKAGING-NOTES.md")
+
+
+def test_html_without_a_clear_entry_page_is_rejected():
+    two_pages = "**a.html**\n```html\nA\n```\n**b.html**\n```html\nB\n```\n"
+    with pytest.raises(ValueError, match="a.html, b.html"):
+        package_web_project(two_pages, "html")
+    linked = "**home.html**\n```html\n<script src='app.js'></script>\n```\n**app.js**\n```js\nlocation = 'home.html'\n```\n"
+    with pytest.raises(ValueError, match="index.html"):
+        package_web_project(linked, "html")
+
+
 def test_unnamed_blocks_get_numbered_default_names():
     response = """```js
 console.log('a')

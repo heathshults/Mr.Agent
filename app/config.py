@@ -73,7 +73,7 @@ def load_settings() -> Settings:
     load_dotenv()
     base_url = os.getenv("LLM_BASE_URL") or os.getenv("XAI_BASE_URL") or DEFAULT_LLM_BASE_URL
     model = os.getenv("LLM_MODEL", DEFAULT_MODEL)
-    origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     return Settings(
         llm_api_key=resolve_api_key(base_url),
         llm_base_url=base_url,

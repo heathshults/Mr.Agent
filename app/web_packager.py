@@ -239,8 +239,22 @@ def _manifest(files: dict[str, str]) -> dict:
     return manifest
 
 
+def _promote_single_page(files: dict[str, str]) -> str:
+    """Rename the only .html file to index.html; return its old name, or "" if not applicable."""
+    pages = [path for path in files if path.endswith(".html")]
+    if len(pages) != 1:
+        return ""
+    old = pages[0]
+    if any(old in content or PurePosixPath(old).name in content
+           for path, content in files.items() if path != old):
+        return ""
+    files["index.html"] = files.pop(old)
+    return old
+
+
 def package_web_project(markdown: str, framework: WebFramework) -> bytes:
     files = extract_files(markdown)
+    promoted = ""
     imports: set[str] = set()
     unresolved = []
     for path, content in files.items():
@@ -257,7 +271,15 @@ def package_web_project(markdown: str, framework: WebFramework) -> bytes:
                 + ", ".join(sorted(dependencies))
             )
         if "index.html" not in files:
-            raise ValueError("Standard HTML projects need a generated index.html file.")
+            renamed = _promote_single_page(files)
+            if renamed:
+                promoted = renamed
+            else:
+                pages = sorted(path for path in files if path.endswith(".html"))
+                raise ValueError(
+                    "Standard HTML projects need a generated index.html file."
+                    + (f" Found several pages instead: {', '.join(pages)}." if pages else "")
+                )
     else:
         _scaffold_framework(files, framework, dependencies, markdown, imports)
     _check_local_imports(files)
@@ -269,6 +291,8 @@ def package_web_project(markdown: str, framework: WebFramework) -> bytes:
     ]
     if framework == "html":
         notes += ["Open `index.html`, or serve the project with a static web server.", ""]
+        if promoted:
+            notes += [f"`{promoted}` was renamed to `index.html` because it was the only page.", ""]
     else:
         notes += [
             "Run `npm install` followed by `npm run dev`.",

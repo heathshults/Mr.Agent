@@ -27,7 +27,7 @@ def settings():
         sandbox_image="img",
         sandbox_timeout_seconds=5,
         demo_mode=False,
-        cors_origins=("http://localhost:5173",),
+        cors_origins=("http://localhost:3000",),
     )
 
 
